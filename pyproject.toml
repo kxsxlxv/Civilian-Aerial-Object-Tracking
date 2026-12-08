@@ -4,10 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "civilian-aerial-object-tracking"
-version = "0.1.0"
+version = "0.2.0"
 description = "Research reproduction of Nussberger et al. (ICUAS 2014)"
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "scipy>=1.10"]
 
 [tool.setuptools.packages.find]
 include = ["aerial_tracking*"]
+
+[project.optional-dependencies]
+registration = ["opencv-python-headless>=4.5,<6"]

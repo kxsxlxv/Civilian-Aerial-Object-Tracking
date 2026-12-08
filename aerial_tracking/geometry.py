@@ -48,3 +48,30 @@ def direction(azimuth, elevation):
 def in_vertical_fov(azimuth_elevation):
     """III.C: vertical field of view restricted to +/-15 degrees."""
     return abs(azimuth_elevation[1]) <= np.deg2rad(15)
+
+
+def image_rays(camera: Camera, shape):
+    """Vectorized calibrated rays; same pinhole model as Camera.ray.
+
+    This is an offline image adapter using OpenCV's numerical distortion
+    inversion. A full grid can be expensive at the paper's 8 MP resolution.
+    """
+    import cv2
+    h,w=shape
+    if h<=0 or w<=0:
+        raise ValueError("Invalid image dimensions")
+    k=np.asarray(camera.matrix,dtype=float); rot=np.asarray(camera.camera_to_ned,dtype=float)
+    if k.shape!=(3,3) or rot.shape!=(3,3) or not np.allclose(rot.T@rot,np.eye(3)) or not np.isclose(np.linalg.det(rot),1):
+        raise ValueError("Invalid camera calibration")
+    y,x=np.indices((h,w),dtype=float)
+    q=np.linalg.solve(k,np.stack([x.ravel(),y.ravel(),np.ones(x.size)]))
+    norm=(q[:2]/q[2]).T.reshape(-1,1,2)
+    d=np.asarray(camera.distortion,dtype=float)
+    criteria=(cv2.TERM_CRITERIA_COUNT+cv2.TERM_CRITERIA_EPS,30,1e-12)
+    if hasattr(cv2,'undistortPointsIter'):
+        undistorted=cv2.undistortPointsIter(norm,np.eye(3),d,None,None,criteria)
+    else:
+        undistorted=cv2.undistortPoints(norm,np.eye(3),d,criteria=criteria)
+    undistorted=undistorted.reshape(-1,2)
+    rays=np.column_stack([undistorted,np.ones(x.size)])@rot.T
+    return (rays/np.linalg.norm(rays,axis=1,keepdims=True)).reshape(h,w,3)
